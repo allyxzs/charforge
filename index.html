@@ -1,0 +1,562 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CharForge — Criador de personagens pixel art para jogos</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #17101f; color: #f2ecf7; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; min-height: 100vh; }
+  header { max-width: 1200px; margin: 0 auto; padding: 22px 18px 8px; display: flex; align-items: center; gap: 14px; }
+  #mascot { width: 56px; height: 56px; image-rendering: pixelated; border-radius: 12px; border: 2px solid #3a2b52; background: #241a33; flex: none; }
+  header h1 { font-size: 32px; letter-spacing: .5px; }
+  header h1 span { color: #ff5c8a; }
+  header p { color: #b9a8cc; font-size: 14px; margin-top: 2px; }
+  main { max-width: 1200px; margin: 0 auto; padding: 14px 18px 30px; display: grid; grid-template-columns: 380px 1fr; gap: 18px; align-items: start; }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+  .card { background: #241a33; border: 1px solid #3a2b52; border-radius: 14px; padding: 16px; margin-bottom: 18px; }
+  .card h2 { font-size: 17px; margin-bottom: 12px; }
+  .card h2 .tag { font-size: 11px; color: #8fd6ff; background: #2c2140; border: 1px solid #3a2b52; border-radius: 20px; padding: 2px 8px; margin-left: 6px; vertical-align: middle; font-weight: 400; }
+  #previewWrap { text-align: center; }
+  #preview { width: 256px; height: 256px; image-rendering: pixelated; background: #17101f; border: 2px solid #3a2b52; border-radius: 12px; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 12px; justify-content: center; }
+  .seg { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
+  button { font: inherit; cursor: pointer; border: 1px solid #3a2b52; background: #2c2140; color: #f2ecf7; border-radius: 9px; padding: 8px 12px; }
+  button:hover { border-color: #ff5c8a; }
+  button.active { background: #ff5c8a; border-color: #ff5c8a; color: #fff; font-weight: 700; }
+  button.primary { background: #ff5c8a; border-color: #ff5c8a; color: #fff; font-weight: 700; }
+  button.danger { background: #4a2333; border-color: #7a3049; }
+  button:disabled { opacity: .5; cursor: default; }
+  #strip { display: flex; gap: 8px; justify-content: center; margin-top: 12px; flex-wrap: wrap; }
+  #strip canvas { width: 48px; height: 48px; image-rendering: pixelated; background: #17101f; border: 1px solid #3a2b52; border-radius: 8px; }
+  #strip .fr { text-align: center; font-size: 11px; color: #b9a8cc; }
+  .field { margin-bottom: 14px; }
+  .field label { display: block; font-size: 13px; color: #b9a8cc; margin-bottom: 6px; }
+  .field label b { color: #f2ecf7; }
+  select, input[type="text"] { font: inherit; width: 100%; background: #17101f; color: #f2ecf7; border: 1px solid #3a2b52; border-radius: 9px; padding: 9px 10px; }
+  .swatches { display: flex; gap: 7px; flex-wrap: wrap; }
+  .sw { width: 30px; height: 30px; border-radius: 8px; border: 2px solid transparent; padding: 0; }
+  .sw.active { border-color: #fff; box-shadow: 0 0 0 2px #ff5c8a; }
+  .presets { display: flex; gap: 8px; flex-wrap: wrap; }
+  .presets button { flex: 1; min-width: 90px; }
+  #libList { list-style: none; margin-top: 10px; }
+  #libList li { display: flex; align-items: center; gap: 8px; background: #17101f; border: 1px solid #3a2b52; border-radius: 9px; padding: 8px 10px; margin-bottom: 7px; }
+  #libList li span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #libList li small { color: #b9a8cc; }
+  .muted { color: #b9a8cc; font-size: 13px; }
+  .btns { display: flex; gap: 8px; flex-wrap: wrap; }
+  .btns button { flex: 1; min-width: 120px; }
+  input[type="range"] { width: 140px; accent-color: #ff5c8a; vertical-align: middle; }
+  footer { max-width: 1200px; margin: 0 auto; padding: 0 18px 30px; color: #b9a8cc; font-size: 13px; text-align: center; line-height: 1.7; }
+  footer a { color: #ff8fab; }
+  #toast { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); background: #2c2140; border: 1px solid #ff5c8a; color: #f2ecf7; padding: 10px 16px; border-radius: 10px; display: none; z-index: 10; max-width: 90vw; text-align: center; }
+</style>
+</head>
+<body>
+<header>
+  <canvas id="mascot" width="16" height="16" title="Lia"></canvas>
+  <div>
+    <h1>Char<span>Forge</span></h1>
+    <p>Criador de personagens pixel art para jogos — monte por partes, anime e exporte a folha de sprites.</p>
+  </div>
+</header>
+
+<main>
+  <section>
+    <div class="card" id="previewCard">
+      <h2>🎭 Prévia ao vivo <span class="tag" id="previewTag">andando · frente</span></h2>
+      <div id="previewWrap"><canvas id="preview" width="32" height="32"></canvas></div>
+      <div class="row seg" id="dirRow">
+        <button data-dir="front" class="active">Frente</button>
+        <button data-dir="side">Lado</button>
+        <button data-dir="back">Costas</button>
+      </div>
+      <div class="row seg" id="animRow">
+        <button data-anim="walk" class="active">🚶 Andando</button>
+        <button data-anim="idle">😌 Parado</button>
+        <button id="btnPlay">⏸ Pausar</button>
+      </div>
+      <div class="row"><label class="muted">Velocidade <input type="range" id="fpsRange" min="1" max="12" value="6"> <span id="fpsLabel">6 fps</span></label></div>
+      <div id="strip"></div>
+    </div>
+
+    <div class="card">
+      <h2>✨ Presets <span class="tag">um clique aplica tudo</span></h2>
+      <div class="presets">
+        <button data-preset="lia">🌸 Lia</button>
+        <button data-preset="yume">☀️ Yume</button>
+        <button data-preset="tatsuya">⚔️ Tatsuya</button>
+        <button data-preset="lari">🔮 Lari</button>
+      </div>
+      <div class="row" style="justify-content:flex-start">
+        <button id="btnRandom">🎲 Aleatório</button>
+        <button id="btnReset">↺ Padrão</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>📚 Minha biblioteca <span class="tag">salva neste navegador</span></h2>
+      <div class="row" style="justify-content:flex-start; margin-top:0">
+        <input type="text" id="saveName" placeholder="Nome do personagem (ex.: Guarda da Vila)" style="flex:1; min-width:160px">
+        <button id="btnSave" class="primary">💾 Salvar atual</button>
+      </div>
+      <ul id="libList"></ul>
+      <p class="muted" id="libEmpty">Nenhum personagem salvo ainda. Monte um e salve com um nome — ele fica guardado neste navegador.</p>
+    </div>
+  </section>
+
+  <section>
+    <div class="card">
+      <h2>🧩 Montar personagem</h2>
+      <div class="field">
+        <label for="charName"><b>Nome</b></label>
+        <input type="text" id="charName" value="Lia" maxlength="40">
+      </div>
+      <div class="field">
+        <label for="selHair"><b>Cabelo</b> — estilo</label>
+        <select id="selHair">
+          <option value="longo">Longo</option>
+          <option value="curto">Curto</option>
+          <option value="rabo">Rabo de cavalo</option>
+          <option value="coque">Coque</option>
+          <option value="franja">Franja</option>
+        </select>
+      </div>
+      <div class="field"><label><b>Cabelo</b> — cor</label><div class="swatches" id="swHair"></div></div>
+      <div class="field"><label><b>Pele</b> — tom</label><div class="swatches" id="swSkin"></div></div>
+      <div class="field"><label><b>Olhos</b> — cor</label><div class="swatches" id="swEye"></div></div>
+      <div class="field">
+        <label for="selOutfit"><b>Roupa</b> — tipo</label>
+        <select id="selOutfit">
+          <option value="vestido">Vestido</option>
+          <option value="manto">Manto</option>
+          <option value="tunica">Túnica</option>
+          <option value="armadura">Armadura leve</option>
+        </select>
+      </div>
+      <div class="field"><label><b>Roupa</b> — cor principal</label><div class="swatches" id="swOutfit"></div></div>
+      <div class="field"><label><b>Roupa</b> — cor secundária</label><div class="swatches" id="swOutfit2"></div></div>
+      <div class="field">
+        <label for="selAccessory"><b>Acessório</b></label>
+        <select id="selAccessory">
+          <option value="nenhum">Nenhum</option>
+          <option value="laco">Laço</option>
+          <option value="chapeu">Chapéu</option>
+          <option value="oculos">Óculos</option>
+          <option value="espada">Espada nas costas</option>
+          <option value="coroa">Coroa</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>⬇️ Exportar</h2>
+      <p class="muted" style="margin-bottom:12px">A folha PNG tem 3 direções (frente, lado, costas) × 6 frames (parado 2 + andando 4), cada sprite 32×32. O JSON guarda a configuração para importar de volta.</p>
+      <div class="btns">
+        <button id="btnPng" class="primary">🖼️ Exportar PNG (folha)</button>
+        <button id="btnJson">⬇️ Exportar JSON</button>
+        <button id="btnImport">⬆️ Importar JSON</button>
+      </div>
+      <input type="file" id="fileImport" accept=".json,application/json" style="display:none">
+      <p class="muted" style="margin-top:12px">Tudo o que você mexe é salvo automaticamente neste navegador. Use o JSON para guardar o personagem fora daqui.</p>
+    </div>
+  </section>
+</main>
+
+<footer>
+  Feito com ♥ e JavaScript puro — seus personagens nunca saem do seu navegador.<br>
+  Parte da família Forge, junto com <a href="https://allyxzs.github.io/beatforge/">BeatForge</a> (beat maker), <a href="https://allyxzs.github.io/pixelforge/">PixelForge</a> (pixel art), <a href="https://allyxzs.github.io/paletteforge/">PaletteForge</a> (paletas), <a href="https://allyxzs.github.io/tileforge/">TileForge</a> (mapas em tiles), <a href="https://allyxzs.github.io/sfxforge/">SfxForge</a> (efeitos sonoros), <a href="https://allyxzs.github.io/storyforge/">StoryForge</a> (diálogos) e <a href="https://allyxzs.github.io/pianomagic/">PianoMagic</a>.
+</footer>
+<div id="toast"></div>
+
+<script>
+"use strict";
+/* ================= Lia — mesma arte do PaletteForge/PixelForge ================= */
+const LIA_COLORS = { H:"#99293f", S:"#eaa886", E:"#2f6fd0", B:"#23232b", W:"#f5f5f5" };
+const LIA_MAP = [
+  "....HHHHHHHH....","...HHHHHHHHHH...","..HHHHHHHHHHHH..","..HHSSSSSSSSHH..",
+  "..HSSSSSSSSSSH..","..HSSESSSSESSH..","..HSSSSSSSSSSH..","...SSSSSSSSSS...",
+  "...SSSSSSSSSS...","....HHHHHHHH....","...HHHHHHHHHH...","..HHHHBBBBHHHH..",
+  "..HHHBBBBBBHHH..","..HHBBBBBBBBHH..","...BBBBBBBBBB...","...WW......WW..."
+];
+(function drawMascot(){
+  const c = document.getElementById('mascot');
+  const ctx = c.getContext('2d');
+  LIA_MAP.forEach((row,y)=>{ for(let x=0;x<16;x++){ const col=LIA_COLORS[row[x]]; if(col){ ctx.fillStyle=col; ctx.fillRect(x,y,1,1); } } });
+})();
+
+/* ================= Paletas e opções ================= */
+const HAIR_COLORS = ["#99293f","#f2c94c","#7b5ea7","#23232b","#e8b84b","#2f6fd0","#e87a9a","#f5f5f5"];
+const SKINS       = ["#f7d3a8","#eaa886","#d99a6c","#8a5a3b"];
+const EYES        = ["#2f6fd0","#2e9e5b","#7a4a21","#b3541e","#99293f"];
+const OUTFITS     = ["#23232b","#99293f","#2f6fd0","#2e9e5b","#7b5ea7","#f2c94c","#f5f5f5","#e87a9a"];
+const HAIR_LABEL  = { longo:"Longo", curto:"Curto", rabo:"Rabo de cavalo", coque:"Coque", franja:"Franja" };
+const OUTFIT_LABEL= { vestido:"Vestido", manto:"Manto", tunica:"Túnica", armadura:"Armadura leve" };
+const ACC_LABEL   = { nenhum:"Nenhum", laco:"Laço", chapeu:"Chapéu", oculos:"Óculos", espada:"Espada nas costas", coroa:"Coroa" };
+
+const PRESETS = {
+  lia:     { name:"Lia",     hair:"longo", hairColor:"#99293f", skin:"#eaa886", eye:"#2f6fd0", outfit:"vestido",  outfitColor:"#23232b", outfitColor2:"#99293f", accessory:"laco" },
+  yume:    { name:"Yume",    hair:"rabo",  hairColor:"#f2c94c", skin:"#f7d3a8", eye:"#2e9e5b", outfit:"vestido",  outfitColor:"#f5f5f5", outfitColor2:"#f2c94c", accessory:"oculos" },
+  tatsuya: { name:"Tatsuya", hair:"curto", hairColor:"#e8b84b", skin:"#eec39a", eye:"#7a4a21", outfit:"tunica",   outfitColor:"#2f6fd0", outfitColor2:"#e8b84b", accessory:"espada" },
+  lari:    { name:"Lari",    hair:"coque", hairColor:"#7b5ea7", skin:"#f0c9a0", eye:"#b3541e", outfit:"manto",    outfitColor:"#7b5ea7", outfitColor2:"#eaa886", accessory:"chapeu" }
+};
+const DEFAULT_CFG = JSON.parse(JSON.stringify(PRESETS.lia));
+
+/* ================= Desenho do personagem (grade 32x32, por código) ================= */
+const SHOE = "#4a3226", DARK_LINE = "#5a3a28", BOW = "#e84a6b", BOW_D = "#c22a4e",
+      HAT = "#8a5a2b", HAT_BAND = "#5a3a1a", GOLD = "#f2c94c", GOLD_D = "#d9a441",
+      STEEL = "#c9d1d9", FRAME = "#23232b", MOUTH = "#8a4a3b";
+
+function spriteRects(cfg, dir, frame, anim){
+  const H=cfg.hairColor, S=cfg.skin, E=cfg.eye, P=cfg.outfitColor, Q=cfg.outfitColor2;
+  const st=cfg.hair, out=cfg.outfit, acc=cfg.accessory;
+  const r=[];
+  const bob = (anim==='walk' && (frame===1||frame===3)) ? -1 : 0;
+  const blink = (anim==='idle' && frame===1);
+  const wL = anim==='walk' ? [0,-1,0,1][frame] : 0;
+  const wR = anim==='walk' ? [0,1,0,-1][frame] : 0;
+  const aL = anim==='walk' ? [0,1,0,-1][frame] : 0;
+  const aR = anim==='walk' ? [0,-1,0,1][frame] : 0;
+  const add=(x,y,w,h,c)=>{ if(c) r.push([x, y+bob, w, h, c]); };
+
+  function legsFront(){
+    if(out==='vestido'){
+      add(11,20,10,2,P); add(10,22,12,2,P); add(9,24,14,3,P); add(9,26,14,1,Q);
+      add(12,27,4,2,SHOE); add(16,27,4,2,SHOE);
+    } else {
+      add(13+wL,22,3,8,Q); add(16+wR,22,3,8,Q);
+      add(12+wL,30,4,2,SHOE); add(16+wR,30,4,2,SHOE);
+    }
+  }
+  function torsoFront(){
+    if(out==='manto'){ add(11,12,10,12,P); add(15,13,2,2,Q); }
+    else {
+      add(11,12,10,2,P); add(12,12,8,8,P); add(12,18,8,2,Q);
+      if(out==='armadura'){ add(10,12,3,2,Q); add(19,12,3,2,Q); add(14,14,4,3,Q); }
+    }
+  }
+  function armsFront(){
+    add(10,12+aL,2,4,P); add(10,16+aL,2,4,S);
+    add(20,12+aR,2,4,P); add(20,16+aR,2,4,S);
+  }
+
+  if(dir==='front'){
+    if(st==='longo') add(10,4,12,14,H);          /* cabelo longo atrás do corpo */
+    if(st==='rabo')  add(21,4,2,11,H);           /* rabo de cavalo */
+    legsFront(); torsoFront(); armsFront();
+    add(15,11,2,1,S); add(12,3,8,8,S);           /* pescoço + rosto */
+    if(blink){ add(13,8,2,1,DARK_LINE); add(17,8,2,1,DARK_LINE); }
+    else { add(13,7,2,2,E); add(17,7,2,2,E); }
+    add(15,9,2,1,MOUTH);
+    if(st==='coque'){ add(14,0,4,2,H); add(11,2,10,2,H); add(11,4,1,5,H); add(20,4,1,5,H); }
+    else if(st==='franja'){ add(11,1,10,2,H); add(12,3,8,2,H); add(12,5,2,1,H); add(15,5,2,1,H); add(18,5,2,1,H); add(11,4,1,5,H); add(20,4,1,5,H); }
+    else { add(12,0,8,1,H); add(11,1,10,3,H); add(11,4,1,5,H); add(20,4,1,5,H);
+      if(st==='longo'){ add(11,9,1,8,H); add(20,9,1,8,H); } }
+    if(st==='rabo') add(21,4,2,2,Q);             /* amarra do rabo */
+    if(acc==='laco'){ add(17,1,2,2,BOW); add(20,1,2,2,BOW); add(19,2,1,1,BOW_D); }
+    if(acc==='chapeu'){ add(9,2,14,2,HAT); add(12,0,8,2,HAT); add(12,1,8,1,HAT_BAND); }
+    if(acc==='oculos'){
+      add(12,6,4,1,FRAME); add(12,8,4,1,FRAME); add(12,6,1,3,FRAME); add(15,6,1,3,FRAME);
+      add(16,6,4,1,FRAME); add(16,8,4,1,FRAME); add(16,6,1,3,FRAME); add(19,6,1,3,FRAME);
+      add(16,7,1,1,FRAME);
+    }
+    if(acc==='espada'){ add(21,10,2,2,HAT); add(20,12,4,1,GOLD_D); }
+    if(acc==='coroa'){ add(13,0,2,2,GOLD); add(15,0,2,1,GOLD); add(17,0,2,2,GOLD); add(12,1,8,1,GOLD_D); }
+  }
+
+  if(dir==='side'){
+    const dxF = anim==='walk' ? [0,1,0,-1][frame] : 0;   /* perna da frente */
+    const dxB = anim==='walk' ? [0,-1,0,1][frame] : 0;   /* perna de trás */
+    if(st==='longo') add(10,3,4,12,H);
+    if(st==='rabo')  add(10,4,2,10,H);
+    if(out==='vestido'){
+      add(12,20,9,2,P); add(11,22,11,2,P); add(11,24,11,3,P); add(11,26,11,1,Q);
+      add(12+dxB,27,4,2,SHOE); add(16+dxF,27,4,2,SHOE);
+    } else {
+      add(13+dxB,22,3,8,Q); add(16+dxF,22,3,8,Q);
+      add(12+dxB,30,4,2,SHOE); add(16+dxF,30,4,2,SHOE);
+    }
+    if(out==='manto'){ add(12,12,9,12,P); add(18,13,2,2,Q); }
+    else {
+      add(12,12,9,2,P); add(13,12,7,8,P); add(13,18,7,2,Q);
+      if(out==='armadura'){ add(11,12,3,2,Q); add(18,12,3,2,Q); add(15,14,3,3,Q); }
+    }
+    add(15,12+aL,2,4,P); add(15,16+aL,2,4,S);            /* um braço visível */
+    add(15,11,2,1,S); add(13,3,8,8,S); add(21,7,1,2,S); /* pescoço, rosto, nariz */
+    if(blink) add(18,8,2,1,DARK_LINE); else add(18,7,2,2,E);
+    add(19,9,2,1,MOUTH);
+    add(12,1,10,3,H);
+    if(st==='coque') add(15,0,4,2,H);
+    else if(st==='franja'){ add(18,3,3,2,H); add(19,5,2,1,H); }
+    else add(12,0,8,1,H);
+    if(st==='longo') add(11,4,2,8,H);
+    if(st==='rabo') add(10,4,2,2,Q);
+    if(acc==='laco'){ add(10,1,2,2,BOW); add(12,1,2,2,BOW); }
+    if(acc==='chapeu'){ add(9,2,14,2,HAT); add(12,0,8,2,HAT); add(12,1,8,1,HAT_BAND); }
+    if(acc==='oculos'){ add(17,6,4,1,FRAME); add(17,8,4,1,FRAME); add(17,6,1,3,FRAME); add(20,6,1,3,FRAME); }
+    if(acc==='espada'){ add(11,11,2,2,HAT); add(12,13,2,2,STEEL); add(14,15,2,2,STEEL); }
+    if(acc==='coroa'){ add(13,0,2,2,GOLD); add(15,0,2,1,GOLD); add(17,0,2,2,GOLD); add(12,1,8,1,GOLD_D); }
+  }
+
+  if(dir==='back'){
+    legsFront(); torsoFront(); armsFront();
+    /* cabelo cobre a cabeça por trás (por cima do corpo) */
+    if(st==='longo') add(11,1,10,16,H);
+    else if(st==='rabo'){ add(11,1,10,8,H); add(21,4,2,11,H); }
+    else if(st==='coque'){ add(11,1,10,8,H); add(14,0,4,2,H); }
+    else add(11,1,10,8,H);
+    if(st==='curto'||st==='franja'||st==='coque'||st==='rabo'){ add(12,9,8,2,S); add(15,11,2,1,S); }
+    if(acc==='espada'){ add(11,11,3,2,HAT); add(12,13,2,2,STEEL); add(14,15,2,2,STEEL); add(16,17,2,2,STEEL); add(18,19,2,2,STEEL); }
+    if(acc==='laco'){ add(17,1,2,2,BOW); add(20,1,2,2,BOW); }
+    if(acc==='chapeu'){ add(9,2,14,2,HAT); add(12,0,8,2,HAT); add(12,1,8,1,HAT_BAND); }
+    if(acc==='coroa'){ add(13,0,2,2,GOLD); add(15,0,2,1,GOLD); add(17,0,2,2,GOLD); add(12,1,8,1,GOLD_D); }
+  }
+  return r;
+}
+
+function drawInto(ctx, cfg, dir, frame, anim){
+  ctx.clearRect(0,0,32,32);
+  for(const [x,y,w,h,c] of spriteRects(cfg,dir,frame,anim)){ ctx.fillStyle=c; ctx.fillRect(x,y,w,h); }
+}
+</script>
+
+<script>
+"use strict";
+/* ================= Estado ================= */
+const LS_CURRENT = "charforge_current_v1";
+const LS_SAVED = "charforge_saved_v1";
+const state = { config: loadCurrent(), dir: "front", anim: "walk", frame: 0, playing: true, fps: 6 };
+let timer = null;
+
+function loadCurrent(){
+  try {
+    const raw = localStorage.getItem(LS_CURRENT);
+    if(raw){ const c = JSON.parse(raw); if(c && typeof c === "object" && c.hair && c.skin) return Object.assign(JSON.parse(JSON.stringify(DEFAULT_CFG)), c); }
+  } catch(e){}
+  return JSON.parse(JSON.stringify(DEFAULT_CFG));
+}
+function saveCurrent(){ try { localStorage.setItem(LS_CURRENT, JSON.stringify(state.config)); } catch(e){} }
+function loadSaved(){
+  try { const raw = localStorage.getItem(LS_SAVED); const a = raw ? JSON.parse(raw) : []; return Array.isArray(a) ? a : []; }
+  catch(e){ return []; }
+}
+function saveSaved(list){ try { localStorage.setItem(LS_SAVED, JSON.stringify(list)); } catch(e){} }
+
+const $ = id => document.getElementById(id);
+const preview = $("preview"), pctx = preview.getContext("2d");
+const toastEl = $("toast");
+let toastTimer = null;
+function toast(msg){
+  toastEl.textContent = msg; toastEl.style.display = "block";
+  clearTimeout(toastTimer); toastTimer = setTimeout(()=>{ toastEl.style.display = "none"; }, 2800);
+}
+
+/* ================= Render ================= */
+const STRIP_DEFS = [
+  ["idle",0,"Parado 1"],["idle",1,"Parado 2 (pisca)"],
+  ["walk",0,"Anda 1"],["walk",1,"Anda 2"],["walk",2,"Anda 3"],["walk",3,"Anda 4"]
+];
+function render(){
+  drawInto(pctx, state.config, state.dir, state.frame, state.anim);
+  $("previewTag").textContent = (state.anim==='walk' ? "andando" : "parado") + " · " +
+    (state.dir==='front' ? "frente" : state.dir==='side' ? "lado" : "costas");
+  const strip = $("strip");
+  if(!strip.children.length){
+    STRIP_DEFS.forEach(([a,f,label])=>{
+      const wrap = document.createElement("div"); wrap.className = "fr";
+      const cv = document.createElement("canvas"); cv.width = 32; cv.height = 32;
+      const cap = document.createElement("div"); cap.textContent = label;
+      wrap.appendChild(cv); wrap.appendChild(cap); strip.appendChild(wrap);
+    });
+  }
+  [...strip.children].forEach((wrap,i)=>{
+    const [a,f] = STRIP_DEFS[i];
+    drawInto(wrap.querySelector("canvas").getContext("2d"), state.config, state.dir, f, a);
+  });
+  syncControls();
+}
+function tick(){
+  const n = state.anim==='idle' ? 2 : 4;
+  state.frame = (state.frame + 1) % n;
+  render();
+}
+function restartTimer(){
+  clearInterval(timer);
+  timer = setInterval(()=>{ if(state.playing) tick(); }, 1000 / state.fps);
+}
+
+/* ================= Controles ================= */
+function buildSwatches(elId, colors, key){
+  const el = $(elId);
+  colors.forEach(c=>{
+    const b = document.createElement("button");
+    b.className = "sw"; b.style.background = c; b.title = c; b.dataset.value = c;
+    b.addEventListener("click", ()=>{ state.config[key] = c; changed(); });
+    el.appendChild(b);
+  });
+}
+buildSwatches("swHair", HAIR_COLORS, "hairColor");
+buildSwatches("swSkin", SKINS, "skin");
+buildSwatches("swEye", EYES, "eye");
+buildSwatches("swOutfit", OUTFITS, "outfitColor");
+buildSwatches("swOutfit2", OUTFITS, "outfitColor2");
+
+function syncControls(){
+  $("charName").value = state.config.name || "";
+  $("selHair").value = state.config.hair;
+  $("selOutfit").value = state.config.outfit;
+  $("selAccessory").value = state.config.accessory;
+  const mark = (elId, val)=>{ [...$(elId).children].forEach(b=>b.classList.toggle("active", b.dataset.value === val)); };
+  mark("swHair", state.config.hairColor);
+  mark("swSkin", state.config.skin);
+  mark("swEye", state.config.eye);
+  mark("swOutfit", state.config.outfitColor);
+  mark("swOutfit2", state.config.outfitColor2);
+  document.querySelectorAll("#dirRow button").forEach(b=>b.classList.toggle("active", b.dataset.dir === state.dir));
+  document.querySelectorAll("#animRow button[data-anim]").forEach(b=>b.classList.toggle("active", b.dataset.anim === state.anim));
+  $("btnPlay").textContent = state.playing ? "⏸ Pausar" : "▶ Rodar";
+  $("fpsLabel").textContent = state.fps + " fps";
+}
+function changed(){ saveCurrent(); renderLibrary(); render(); }
+
+$("charName").addEventListener("input", e=>{ state.config.name = e.target.value; saveCurrent(); });
+$("selHair").addEventListener("change", e=>{ state.config.hair = e.target.value; changed(); });
+$("selOutfit").addEventListener("change", e=>{ state.config.outfit = e.target.value; changed(); });
+$("selAccessory").addEventListener("change", e=>{ state.config.accessory = e.target.value; changed(); });
+
+document.querySelectorAll("#dirRow button").forEach(b=>b.addEventListener("click", ()=>{
+  state.dir = b.dataset.dir; state.frame = 0; render();
+}));
+document.querySelectorAll("#animRow button[data-anim]").forEach(b=>b.addEventListener("click", ()=>{
+  state.anim = b.dataset.anim; state.frame = 0; render();
+}));
+$("btnPlay").addEventListener("click", ()=>{ state.playing = !state.playing; syncControls(); });
+$("fpsRange").addEventListener("input", e=>{ state.fps = +e.target.value; restartTimer(); syncControls(); });
+
+/* ================= Presets / aleatório / padrão ================= */
+document.querySelectorAll("[data-preset]").forEach(b=>b.addEventListener("click", ()=>{
+  state.config = JSON.parse(JSON.stringify(PRESETS[b.dataset.preset]));
+  state.frame = 0; changed(); toast("Preset " + state.config.name + " aplicado!");
+}));
+$("btnRandom").addEventListener("click", ()=>{
+  const pick = a => a[Math.floor(Math.random()*a.length)];
+  state.config = {
+    name: state.config.name || "Personagem",
+    hair: pick(Object.keys(HAIR_LABEL)), hairColor: pick(HAIR_COLORS),
+    skin: pick(SKINS), eye: pick(EYES),
+    outfit: pick(Object.keys(OUTFIT_LABEL)), outfitColor: pick(OUTFITS), outfitColor2: pick(OUTFITS),
+    accessory: pick(Object.keys(ACC_LABEL))
+  };
+  state.frame = 0; changed(); toast("Personagem aleatório gerado! 🎲");
+});
+$("btnReset").addEventListener("click", ()=>{
+  state.config = JSON.parse(JSON.stringify(DEFAULT_CFG));
+  state.frame = 0; changed(); toast("Voltou ao padrão (Lia).");
+});
+
+/* ================= Biblioteca ================= */
+function renderLibrary(){
+  const list = loadSaved();
+  const ul = $("libList");
+  ul.innerHTML = "";
+  $("libEmpty").style.display = list.length ? "none" : "block";
+  list.forEach((item, i)=>{
+    const li = document.createElement("li");
+    const sp = document.createElement("span");
+    sp.textContent = item.name || "Sem nome";
+    const sm = document.createElement("small");
+    sm.textContent = HAIR_LABEL[item.config.hair] + " · " + OUTFIT_LABEL[item.config.outfit] + " · " + ACC_LABEL[item.config.accessory];
+    const load = document.createElement("button"); load.textContent = "Carregar";
+    load.addEventListener("click", ()=>{ state.config = JSON.parse(JSON.stringify(item.config)); state.frame = 0; changed(); toast("Personagem \"" + (item.name||"") + "\" carregado!"); });
+    const del = document.createElement("button"); del.textContent = "✕"; del.className = "danger";
+    del.addEventListener("click", ()=>{ const l = loadSaved(); l.splice(i,1); saveSaved(l); renderLibrary(); toast("Personagem excluído."); });
+    li.appendChild(sp); li.appendChild(sm); li.appendChild(load); li.appendChild(del);
+    ul.appendChild(li);
+  });
+}
+$("btnSave").addEventListener("click", ()=>{
+  const name = ($("saveName").value || state.config.name || "Personagem").trim();
+  const list = loadSaved();
+  const idx = list.findIndex(x => x.name === name);
+  const entry = { name, config: JSON.parse(JSON.stringify(state.config)) };
+  entry.config.name = name;
+  if(idx >= 0) list[idx] = entry; else list.push(entry);
+  saveSaved(list); $("saveName").value = "";
+  renderLibrary(); toast("Personagem \"" + name + "\" salvo na biblioteca!");
+});
+
+/* ================= Exportar / importar ================= */
+function download(blob, filename){
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = filename;
+  document.body.appendChild(a); a.click();
+  setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); }, 500);
+}
+function slug(s){ return (s||"personagem").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"") || "personagem"; }
+
+$("btnPng").addEventListener("click", ()=>{
+  const sheet = document.createElement("canvas");
+  sheet.width = 32*6; sheet.height = 32*3;
+  const sctx = sheet.getContext("2d");
+  const dirs = ["front","side","back"];
+  const frames = [["idle",0],["idle",1],["walk",0],["walk",1],["walk",2],["walk",3]];
+  dirs.forEach((d, ri)=>{
+    frames.forEach(([a,f], ci)=>{
+      const tmp = document.createElement("canvas"); tmp.width = 32; tmp.height = 32;
+      drawInto(tmp.getContext("2d"), state.config, d, f, a);
+      sctx.drawImage(tmp, ci*32, ri*32);
+    });
+  });
+  sheet.toBlob(b=>{
+    download(b, "charforge-" + slug(state.config.name) + "-folha.png");
+    toast("Folha de sprites exportada em PNG!");
+  }, "image/png");
+});
+
+$("btnJson").addEventListener("click", ()=>{
+  const data = { app:"charforge", version:"1.0.0", name: state.config.name || "Personagem", config: state.config };
+  download(new Blob([JSON.stringify(data, null, 2)], {type:"application/json"}),
+    "charforge-" + slug(state.config.name) + ".json");
+  toast("JSON exportado!");
+});
+
+$("btnImport").addEventListener("click", ()=>$("fileImport").click());
+$("fileImport").addEventListener("change", e=>{
+  const file = e.target.files[0];
+  if(!file) return;
+  const reader = new FileReader();
+  reader.onload = ()=>{
+    try {
+      const data = JSON.parse(reader.result);
+      if(!data || data.app !== "charforge" || !data.config || typeof data.config !== "object") throw new Error("formato");
+      const c = data.config;
+      if(!c.hair || !c.skin || !c.eye || !c.outfit || !c.hairColor || !c.outfitColor) throw new Error("campos");
+      if(!HAIR_LABEL[c.hair] || !OUTFIT_LABEL[c.outfit] || !(c.accessory in ACC_LABEL)) throw new Error("valores");
+      state.config = Object.assign(JSON.parse(JSON.stringify(DEFAULT_CFG)), c);
+      state.frame = 0; changed();
+      toast("Personagem \"" + (state.config.name||"") + "\" importado!");
+    } catch(err){
+      toast("JSON inválido — nada foi alterado.");
+    }
+    e.target.value = "";
+  };
+  reader.readAsText(file);
+});
+
+/* ================= Gancho de teste (usado pela verificação) ================= */
+window.CF = {
+  config: ()=>state.config,
+  draw: drawInto,
+  rects: spriteRects,
+  presets: PRESETS,
+  setDir: d=>{ state.dir=d; state.frame=0; render(); },
+  setAnim: a=>{ state.anim=a; state.frame=0; render(); }
+};
+
+/* ================= Init ================= */
+renderLibrary();
+render();
+restartTimer();
+</script>
+</body>
+</html>
